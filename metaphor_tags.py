@@ -1,30 +1,29 @@
-"""Tag conversion extracted from Fuoli et al. (2026), Scripts/util/evaluation.py."""
+"""Adapted from Fuoli et al. (2026) with type hints and tag-pair validation."""
 
-def do_tokenize(text):
-    text=text.replace(">","> ")
-    text=text.replace("<"," <")
-    tokens=text.split()
-    return tokens
 
-def xml_to_bin(xml,tag_name):
+def do_tokenize(text: str) -> list[str]:
+    return text.replace(">", "> ").replace("<", " <").split()
 
-    tokens=do_tokenize(xml)
 
-    y_bin=[]
-    y_bin_ref=[]
+def xml_to_bin(xml: str, tag_name: str) -> tuple[list[int], list[str]]:
+    """Return one binary label per word and the corresponding words."""
+    start_tag = f"<{tag_name}>"
+    end_tag = f"</{tag_name}>"
+    open_tags = 0
+    labels: list[int] = []
+    words: list[str] = []
 
-    tag_switch=0
-    start_tag=f"<{tag_name}>"
-    end_tag=f"</{tag_name}>"
+    for token in do_tokenize(xml):
+        if token == start_tag:
+            open_tags += 1
+        elif token == end_tag:
+            if open_tags == 0:
+                raise ValueError(f"Unexpected {end_tag}")
+            open_tags -= 1
+        else:
+            labels.append(int(open_tags > 0))
+            words.append(token)
 
-    for token in tokens:
-        if(start_tag in token):
-            tag_switch=1
-            continue
-        if(end_tag in token):
-            tag_switch=0
-            continue
-        y_bin.append(tag_switch)
-        y_bin_ref.append(token)
-
-    return y_bin,y_bin_ref
+    if open_tags:
+        raise ValueError(f"Missing {end_tag}")
+    return labels, words
